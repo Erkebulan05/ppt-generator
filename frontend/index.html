@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SlideAI — AI Presentation Generator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">Slide<span>AI</span></a>
+  <div class="nav-links" id="navLinks">
+    <a href="#" onclick="showPage('home')">Home</a>
+    <a href="wizard.html">Generator</a>
+    <a href="#" onclick="showPage('projects')" id="navProjects" style="display:none">Projects</a>
+    <a href="login.html" class="btn-nav" id="navLogin">Login</a>
+    <a href="#" onclick="logout()" class="btn-nav" id="navLogout" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <section class="hero">
+    <div class="hero-badge">✦ Powered by Groq AI</div>
+    <h1>Turn text into<br><em>stunning slides</em></h1>
+    <p>Paste any text or topic. AI generates a complete presentation with images in seconds.</p>
+    <div class="hero-btns">
+      <a href="wizard.html" class="btn btn-primary">✦ New Presentation →</a>
+      <a href="login.html" class="btn btn-ghost">Sign in</a>
+    </div>
+    <div class="hero-features">
+      <div class="hero-feature"><div class="dot"></div> 6 beautiful templates</div>
+      <div class="hero-feature"><div class="dot"></div> Creative image layouts</div>
+      <div class="hero-feature"><div class="dot"></div> Edit & reorder slides</div>
+      <div class="hero-feature"><div class="dot"></div> Export to .pptx</div>
+    </div>
+  </section>
+</div>
+
+<!-- APP -->
+<div class="page" id="page-app">
+  <div class="app-layout">
+    <aside class="sidebar">
+
+      <!-- Input -->
+      <div class="card">
+        <div class="card-title"><span class="icon">✍️</span> Your Content</div>
+        <div class="form-group">
+          <label>Topic or text</label>
+          <textarea id="inputText" placeholder="e.g. The history of artificial intelligence..."></textarea>
+        </div>
+
+        <!-- Slide count selector -->
+        <div class="form-group">
+          <label>Number of slides</label>
+          <div class="slide-count-selector">
+            <button class="count-btn" onclick="setCount(5, this)">5</button>
+            <button class="count-btn active" onclick="setCount(8, this)">8</button>
+            <button class="count-btn" onclick="setCount(10, this)">10</button>
+            <button class="count-btn" onclick="setCount(15, this)">15</button>
+          </div>
+        </div>
+
+        <!-- Language selector -->
+        <div class="form-group">
+          <label>Language</label>
+          <div class="lang-selector">
+            <button class="lang-btn active" onclick="setLang('en', this)">🇬🇧 EN</button>
+            <button class="lang-btn" onclick="setLang('ru', this)">🇷🇺 RU</button>
+            <button class="lang-btn" onclick="setLang('kz', this)">🇰🇿 KZ</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-full" id="previewBtn" onclick="generatePreview()">
+          Generate Slides
+        </button>
+
+        <!-- Generation progress -->
+        <div id="genProgress" style="display:none; margin-top:1rem;">
+          <div class="progress-label">
+            <span id="progressText">Generating...</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+      </div>
+
+      <!-- Templates -->
+      <div class="card">
+        <div class="card-title"><span class="icon">🎨</span> Template</div>
+        <div class="template-grid">
+          <div class="template-option t-dark selected" onclick="selectTemplate('dark', this)" onmouseenter="previewTemplate('dark')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">DARK</div>
+            <div class="template-name">Dark</div>
+          </div>
+          <div class="template-option t-light" onclick="selectTemplate('light', this)" onmouseenter="previewTemplate('light')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">LIGHT</div>
+            <div class="template-name">Light</div>
+          </div>
+          <div class="template-option t-ocean" onclick="selectTemplate('ocean', this)" onmouseenter="previewTemplate('ocean')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">OCEAN</div>
+            <div class="template-name">Ocean</div>
+          </div>
+          <div class="template-option t-forest" onclick="selectTemplate('forest', this)" onmouseenter="previewTemplate('forest')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">FOREST</div>
+            <div class="template-name">Forest</div>
+          </div>
+          <div class="template-option t-sunset" onclick="selectTemplate('sunset', this)" onmouseenter="previewTemplate('sunset')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">SUNSET</div>
+            <div class="template-name">Sunset</div>
+          </div>
+          <div class="template-option t-royal" onclick="selectTemplate('royal', this)" onmouseenter="previewTemplate('royal')" onmouseleave="clearTemplatePreview()">
+            <div class="template-preview">ROYAL</div>
+            <div class="template-name">Royal</div>
+          </div>
+        </div>
+        <!-- Template preview tooltip -->
+        <div id="templateTooltip" class="template-tooltip" style="display:none"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="card" id="actionsCard" style="display:none">
+        <div class="card-title"><span class="icon">⚡</span> Actions</div>
+        <div style="display:flex;flex-direction:column;gap:0.6rem">
+          <button class="btn btn-ghost btn-full" onclick="duplicateLastSlide()">⧉ Duplicate Last Slide</button>
+          <button class="btn btn-primary btn-full" onclick="exportPPT()">↓ Export .pptx</button>
+          <button class="btn btn-ghost btn-full" onclick="saveProject()" id="saveBtn">☁ Save Project</button>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="card" id="historyCard" style="display:none">
+        <div class="card-title"><span class="icon">🕑</span> Recent</div>
+        <div id="historyList"></div>
+      </div>
+
+    </aside>
+
+    <main class="preview-area">
+      <div class="preview-header">
+        <h2>Preview</h2>
+        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap">
+          <div class="slide-count-badge" id="slideCountBadge" style="display:none">
+            <span id="slideCountNum">0</span> slides
+          </div>
+          <div class="drag-hint" id="dragHint" style="display:none">↕ drag to reorder</div>
+        </div>
+      </div>
+      <div id="loadingBar" style="display:none"><div class="loading-bar"></div></div>
+      <div class="slides-container" id="slidesContainer">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">🎞</div>
+          <h3>No slides yet</h3>
+          <p>Enter your topic and click Generate Slides</p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- PROJECTS -->
+<div class="page" id="page-projects">
+  <div class="projects-page">
+    <div class="projects-header">
+      <h1>My Projects</h1>
+      <button class="btn btn-primary" onclick="showPage('app')">+ New</button>
+    </div>
+    <div class="projects-grid" id="projectsGrid"></div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="editModal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit Slide</h3>
+      <button class="modal-close" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Title</label>
+      <input type="text" id="editTitle" placeholder="Slide title" />
+    </div>
+    <div class="form-group">
+      <label>Bullet points (one per line)</label>
+      <textarea id="editBullets" style="min-height:160px" placeholder="Point 1&#10;Point 2&#10;Point 3"></textarea>
+    </div>
+    <div style="display:flex;gap:0.75rem;margin-top:1rem">
+      <button class="btn btn-primary" onclick="saveEdit()">Save changes</button>
+      <button class="btn btn-ghost" onclick="closeEditModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="script.js"></script>
+</body>
+</html>

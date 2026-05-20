@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SlideAI — New Presentation</title>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── WIZARD OVERLAY ── */
+    .wizard-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      padding: 2rem;
+      animation: fadeIn 0.3s ease;
+    }
+    .wizard-overlay.closing {
+      animation: fadeOut 0.4s ease forwards;
+    }
+
+    .wizard {
+      width: 100%; max-width: 640px;
+      display: flex; flex-direction: column; gap: 0;
+    }
+
+    /* Step indicator */
+    .wizard-steps {
+      display: flex; align-items: center; gap: 0; margin-bottom: 2.5rem;
+    }
+    .wizard-step-dot {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 700;
+      border: 2px solid var(--border);
+      color: var(--text2);
+      transition: all 0.3s;
+      flex-shrink: 0;
+    }
+    .wizard-step-dot.active { border-color: var(--accent); color: var(--accent2); background: rgba(108,99,255,0.12); }
+    .wizard-step-dot.done { border-color: var(--success); background: var(--success); color: #fff; }
+    .wizard-step-line { flex: 1; height: 1px; background: var(--border); margin: 0 0.5rem; transition: background 0.3s; }
+    .wizard-step-line.done { background: var(--success); }
+
+    /* Step panel */
+    .wizard-panel {
+      display: none;
+      animation: fadeUp 0.35s ease both;
+    }
+    .wizard-panel.active { display: block; }
+
+    .wizard-label {
+      font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--accent2);
+      margin-bottom: 0.5rem;
+    }
+    .wizard-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 800; line-height: 1.1;
+      margin-bottom: 0.5rem;
+    }
+    .wizard-subtitle { color: var(--text2); font-size: 0.95rem; margin-bottom: 2rem; }
+
+    /* Textarea */
+    .wizard-textarea {
+      width: 100%;
+      background: var(--bg2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem; line-height: 1.7;
+      padding: 1.25rem 1.5rem;
+      outline: none;
+      resize: none; height: 180px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .wizard-textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .char-count { text-align: right; font-size: 0.78rem; color: var(--text2); margin-top: 0.4rem; }
+
+    /* Option cards */
+    .option-grid {
+      display: grid; gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .option-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    .option-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+    .option-card {
+      background: var(--bg2);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      position: relative; overflow: hidden;
+    }
+    .option-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(108,99,255,0.06), transparent);
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .option-card:hover { border-color: var(--border-hover); transform: translateY(-1px); }
+    .option-card:hover::before { opacity: 1; }
+    .option-card.selected {
+      border-color: var(--accent);
+      background: rgba(108,99,255,0.08);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .option-card.selected::before { opacity: 1; }
+
+    .option-icon {
+      font-size: 1.5rem; flex-shrink: 0;
+      width: 40px; height: 40px;
+      background: rgba(108,99,255,0.1);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .option-text { flex: 1; }
+    .option-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.2rem; }
+    .option-desc { font-size: 0.8rem; color: var(--text2); line-height: 1.4; }
+    .option-check {
+      position: absolute; top: 0.75rem; right: 0.75rem;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      font-size: 0.65rem;
+      display: none; align-items: center; justify-content: center;
+    }
+    .option-card.selected .option-check { display: flex; }
+
+    /* Count pills */
+    .count-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .count-pill {
+      padding: 0.5rem 1.1rem;
+      border: 2px solid var(--border);
+      border-radius: 100px;
+      font-size: 0.9rem; font-weight: 600;
+      color: var(--text2); cursor: pointer;
+      transition: all 0.2s; background: var(--bg2);
+    }
+    .count-pill:hover { border-color: var(--border-hover); color: var(--text); }
+    .count-pill.selected {
+      border-color: var(--accent); background: rgba(108,99,255,0.1); color: var(--accent2);
+    }
+
+    /* Tone pills */
+    .tone-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .tone-pill {
+      padding: 0.45rem 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 100px;
+      font-size: 0.85rem; font-weight: 500;
+      color: var(--text2); cursor: pointer;
+      transition: all 0.2s; background: var(--bg2);
+      display: flex; align-items: center; gap: 0.4rem;
+    }
+    .tone-pill:hover { border-color: var(--border-hover); color: var(--text); }
+    .tone-pill.selected { border-color: var(--accent); background: rgba(108,99,255,0.1); color: var(--accent2); }
+
+    /* Nav buttons */
+    .wizard-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 1.5rem; gap: 1rem;
+    }
+    .wizard-back {
+      background: none; border: 1.5px solid var(--border);
+      color: var(--text2); font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem; font-weight: 500;
+      padding: 0.65rem 1.5rem; border-radius: var(--radius-sm);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .wizard-back:hover { border-color: var(--border-hover); color: var(--text); }
+    .wizard-next {
+      flex: 1;
+      background: var(--accent); color: #fff;
+      border: none; font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem; font-weight: 600;
+      padding: 0.75rem 2rem; border-radius: var(--radius-sm);
+      cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    }
+    .wizard-next:hover { background: #7c74ff; transform: translateY(-1px); box-shadow: 0 8px 24px var(--accent-glow); }
+    .wizard-next:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* Summary card */
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .summary-item {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.9rem 1rem;
+    }
+    .summary-key { font-size: 0.75rem; color: var(--text2); margin-bottom: 0.3rem; }
+    .summary-val { font-size: 0.95rem; font-weight: 600; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; pointer-events: none; } }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html" class="nav-logo">Slide<span>AI</span></a>
+  <div class="nav-links" id="navLinks">
+    <a href="index.html">← Back</a>
+    <a href="login.html" class="btn-nav" id="navLogin">Login</a>
+    <a href="#" onclick="logout()" class="btn-nav" id="navLogout" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<div class="page active" style="padding-top:64px">
+
+<!-- WIZARD -->
+<div class="wizard-overlay" id="wizardOverlay">
+  <div class="wizard">
+
+    <!-- Step dots -->
+    <div class="wizard-steps">
+      <div class="wizard-step-dot active" id="dot1">1</div>
+      <div class="wizard-step-line" id="line1"></div>
+      <div class="wizard-step-dot" id="dot2">2</div>
+      <div class="wizard-step-line" id="line2"></div>
+      <div class="wizard-step-dot" id="dot3">3</div>
+      <div class="wizard-step-line" id="line3"></div>
+      <div class="wizard-step-dot" id="dot4">4</div>
+    </div>
+
+    <!-- STEP 1: Topic -->
+    <div class="wizard-panel active" id="step1">
+      <div class="wizard-label">Step 1 of 4</div>
+      <div class="wizard-title">What's your topic?</div>
+      <div class="wizard-subtitle">Paste text, describe a topic, or write key points you want to cover.</div>
+      <textarea class="wizard-textarea" id="topicInput" placeholder="e.g. The impact of artificial intelligence on modern healthcare — diagnosis, drug discovery, and patient care..."
+        oninput="updateCharCount(this)"></textarea>
+      <div class="char-count"><span id="charCount">0</span> characters</div>
+      <div class="wizard-nav">
+        <div></div>
+        <button class="wizard-next" onclick="goStep(2)" id="nextStep1">Continue →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Density -->
+    <div class="wizard-panel" id="step2">
+      <div class="wizard-label">Step 2 of 4</div>
+      <div class="wizard-title">How much text?</div>
+      <div class="wizard-subtitle">Choose how detailed each slide should be.</div>
+      <div class="option-grid">
+        <div class="option-card" onclick="selectOption('density','minimal',this)">
+          <div class="option-icon">✦</div>
+          <div class="option-text">
+            <div class="option-title">Minimal</div>
+            <div class="option-desc">1–2 short bullets. Clean, punchy, great for keynotes.</div>
+          </div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card selected" onclick="selectOption('density','balanced',this)">
+          <div class="option-icon">⊞</div>
+          <div class="option-text">
+            <div class="option-title">Balanced</div>
+            <div class="option-desc">3–4 bullets. The sweet spot for most presentations.</div>
+          </div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectOption('density','detailed',this)">
+          <div class="option-icon">≡</div>
+          <div class="option-text">
+            <div class="option-title">Detailed</div>
+            <div class="option-desc">5–6 bullets. More context, great for reports.</div>
+          </div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+      <div class="wizard-nav">
+        <button class="wizard-back" onclick="goStep(1)">← Back</button>
+        <button class="wizard-next" onclick="goStep(3)">Continue →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Count + Language + Tone -->
+    <div class="wizard-panel" id="step3">
+      <div class="wizard-label">Step 3 of 4</div>
+      <div class="wizard-title">Format & style</div>
+      <div class="wizard-subtitle">Slides, language, and presentation tone.</div>
+
+      <div style="margin-bottom:1.25rem">
+        <label style="margin-bottom:0.6rem;display:block">Number of slides</label>
+        <div class="count-pills">
+          <div class="count-pill" onclick="selectCount(5,this)">5</div>
+          <div class="count-pill selected" onclick="selectCount(8,this)">8</div>
+          <div class="count-pill" onclick="selectCount(10,this)">10</div>
+          <div class="count-pill" onclick="selectCount(12,this)">12</div>
+          <div class="count-pill" onclick="selectCount(15,this)">15</div>
+          <div class="count-pill" onclick="selectCount(20,this)">20</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:1.25rem">
+        <label style="margin-bottom:0.6rem;display:block">Language</label>
+        <div class="tone-pills">
+          <div class="tone-pill selected" onclick="selectLang('English',this)">🇬🇧 English</div>
+          <div class="tone-pill" onclick="selectLang('Russian',this)">🇷🇺 Русский</div>
+          <div class="tone-pill" onclick="selectLang('Kazakh',this)">🇰🇿 Қазақша</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.5rem">
+        <label style="margin-bottom:0.6rem;display:block">Tone</label>
+        <div class="tone-pills">
+          <div class="tone-pill selected" onclick="selectTone('professional',this)">💼 Professional</div>
+          <div class="tone-pill" onclick="selectTone('academic',this)">🎓 Academic</div>
+          <div class="tone-pill" onclick="selectTone('casual',this)">😊 Casual</div>
+          <div class="tone-pill" onclick="selectTone('creative',this)">✨ Creative</div>
+          <div class="tone-pill" onclick="selectTone('persuasive',this)">🎯 Persuasive</div>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button class="wizard-back" onclick="goStep(2)">← Back</button>
+        <button class="wizard-next" onclick="goStep(4)">Continue →</button>
+      </div>
+    </div>
+
+    <!-- STEP 4: Template + Summary -->
+    <div class="wizard-panel" id="step4">
+      <div class="wizard-label">Step 4 of 4</div>
+      <div class="wizard-title">Choose a template</div>
+      <div class="wizard-subtitle">Pick a visual style for your presentation.</div>
+
+      <div class="option-grid cols-3" style="margin-bottom:1.25rem">
+        <div class="option-card selected" onclick="selectTemplate2('dark',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:#0f172a;border-radius:6px;border:1px solid #334155;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#e2e8f0;font-weight:700;letter-spacing:0.05em">DARK</div>
+          <div class="option-title" style="font-size:0.8rem">Dark</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectTemplate2('light',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#1e293b;font-weight:700;letter-spacing:0.05em">LIGHT</div>
+          <div class="option-title" style="font-size:0.8rem">Light</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectTemplate2('ocean',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:linear-gradient(135deg,#0c4a6e,#0ea5e9);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#fff;font-weight:700;letter-spacing:0.05em">OCEAN</div>
+          <div class="option-title" style="font-size:0.8rem">Ocean</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectTemplate2('forest',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:linear-gradient(135deg,#14532d,#22c55e);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#fff;font-weight:700;letter-spacing:0.05em">FOREST</div>
+          <div class="option-title" style="font-size:0.8rem">Forest</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectTemplate2('sunset',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:linear-gradient(135deg,#7c2d12,#f97316);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#fff;font-weight:700;letter-spacing:0.05em">SUNSET</div>
+          <div class="option-title" style="font-size:0.8rem">Sunset</div>
+          <div class="option-check">✓</div>
+        </div>
+        <div class="option-card" onclick="selectTemplate2('royal',this)" style="flex-direction:column;gap:0.5rem;align-items:center;padding:0.75rem">
+          <div style="width:100%;height:48px;background:linear-gradient(135deg,#3b0764,#a855f7);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.6rem;color:#fff;font-weight:700;letter-spacing:0.05em">ROYAL</div>
+          <div class="option-title" style="font-size:0.8rem">Royal</div>
+          <div class="option-check">✓</div>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="summary-grid" id="summaryGrid"></div>
+
+      <div class="wizard-nav">
+        <button class="wizard-back" onclick="goStep(3)">← Back</button>
+        <button class="wizard-next" id="generateBtn" onclick="startGeneration()">
+          <span id="genBtnText">✦ Generate Presentation</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div>
+
+<div id="toast-container"></div>
+<script src="script.js"></script>
+<script>
+// ── WIZARD STATE ──────────────────────────────────────
+const settings = {
+  topic: '',
+  density: 'balanced',
+  count: 8,
+  language: 'English',
+  tone: 'professional',
+  template: 'dark'
+};
+
+const DENSITY_LABELS = { minimal:'Minimal (1–2 bullets)', balanced:'Balanced (3–4 bullets)', detailed:'Detailed (5–6 bullets)' };
+const TONE_LABELS = { professional:'💼 Professional', academic:'🎓 Academic', casual:'😊 Casual', creative:'✨ Creative', persuasive:'🎯 Persuasive' };
+
+function updateCharCount(el) {
+  document.getElementById('charCount').textContent = el.value.length;
+}
+
+function goStep(n) {
+  // Validate step 1
+  if (n === 2) {
+    const text = document.getElementById('topicInput').value.trim();
+    if (!text) { toast('Please enter your topic first', 'error'); return; }
+    settings.topic = text;
+  }
+  if (n === 4) updateSummary();
+
+  // Update panels
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById(`step${i}`).classList.toggle('active', i === n);
+    const dot = document.getElementById(`dot${i}`);
+    dot.classList.remove('active','done');
+    if (i < n) { dot.classList.add('done'); dot.textContent = '✓'; }
+    else if (i === n) { dot.classList.add('active'); dot.textContent = i; }
+    else { dot.textContent = i; }
+    if (i < 4) {
+      document.getElementById(`line${i}`).classList.toggle('done', i < n);
+    }
+  }
+}
+
+function selectOption(key, val, el) {
+  settings[key] = val;
+  el.closest('.option-grid').querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function selectCount(n, el) {
+  settings.count = n;
+  document.querySelectorAll('.count-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function selectLang(lang, el) {
+  settings.language = lang;
+  el.closest('.tone-pills').querySelectorAll('.tone-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function selectTone(tone, el) {
+  settings.tone = tone;
+  el.closest('.tone-pills').querySelectorAll('.tone-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function selectTemplate2(tmpl, el) {
+  settings.template = tmpl;
+  el.closest('.option-grid').querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function updateSummary() {
+  const g = document.getElementById('summaryGrid');
+  g.innerHTML = `
+    <div class="summary-item"><div class="summary-key">📝 Topic</div><div class="summary-val">${settings.topic.slice(0,40)}${settings.topic.length>40?'…':''}</div></div>
+    <div class="summary-item"><div class="summary-key">📊 Density</div><div class="summary-val">${DENSITY_LABELS[settings.density]}</div></div>
+    <div class="summary-item"><div class="summary-key">🎞 Slides</div><div class="summary-val">${settings.count} slides</div></div>
+    <div class="summary-item"><div class="summary-key">🌍 Language</div><div class="summary-val">${settings.language}</div></div>
+    <div class="summary-item"><div class="summary-key">🎭 Tone</div><div class="summary-val">${TONE_LABELS[settings.tone]}</div></div>
+    <div class="summary-item"><div class="summary-key">🎨 Template</div><div class="summary-val">${settings.template.charAt(0).toUpperCase()+settings.template.slice(1)}</div></div>
+  `;
+}
+
+async function startGeneration() {
+  const btn = document.getElementById('generateBtn');
+  const btnText = document.getElementById('genBtnText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner"></span> Generating...';
+
+  // Save settings to sessionStorage and redirect to app
+  sessionStorage.setItem('wizardSettings', JSON.stringify(settings));
+
+  // Close wizard with animation
+  const overlay = document.getElementById('wizardOverlay');
+  overlay.classList.add('closing');
+
+  setTimeout(() => {
+    window.location.href = 'index.html?generate=1';
+  }, 400);
+}
+
+// Check nav auth
+document.addEventListener('DOMContentLoaded', () => {
+  const token = localStorage.getItem('token');
+  const l = document.getElementById('navLogin');
+  const o = document.getElementById('navLogout');
+  if (token) { if(l) l.style.display='none'; if(o) o.style.display=''; }
+  else { if(l) l.style.display=''; if(o) o.style.display='none'; }
+});
+</script>
+</body>
+</html>
